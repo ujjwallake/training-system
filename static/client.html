@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Client</title>
+  <script src="https://www.youtube.com/iframe_api"></script>
+</head>
+
+<body style="margin:0;overflow:hidden;background:black;">
+
+<div id="player"></div>
+
+<script>
+/* -------- STATIC SYSTEM ID -------- */
+function getSystemId() {
+  let id = localStorage.getItem("SYSTEM_ID");
+  if (!id) {
+    id = "PC-" + Math.random().toString(36).substr(2,8).toUpperCase();
+    localStorage.setItem("SYSTEM_ID", id);
+  }
+  return id;
+}
+
+const SYSTEM_ID = getSystemId();
+
+/* -------- FORCE FULLSCREEN -------- */
+function forceFullScreen() {
+  const el = document.documentElement;
+  if (el.requestFullscreen) el.requestFullscreen();
+  else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  else if (el.msRequestFullscreen) el.msRequestFullscreen();
+}
+
+let player;
+let videoId = "";
+let videoTitle = "";
+let watchTime = 0;
+let playbackMode = "Guest User";
+
+/* -------- WEBSOCKET -------- */
+const ws = new WebSocket(
+  `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/${SYSTEM_ID}`
+);
+
+/* -------- YOUTUBE PLAYER -------- */
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('player', {
+    width: '100%',
+    height: '100%',
+    playerVars: {
+      controls: 0,
+      disablekb: 1,
+      fs: 1,
+      rel: 0,
+      modestbranding: 1,
+      playsinline: 0
+    },
+    events: {
+      onReady: e => {
+        videoTitle = e.target.getVideoData().title;
+        if (videoTitle) playbackMode = "Logged-In User";
+      }
+    }
+  });
+}
+
+/* -------- SERVER COMMANDS -------- */
+ws.onmessage = e => {
+  const d = JSON.parse(e.data);
+
+  if (d.action === "PLAY") {
+    videoId = d.video_id;
+    watchTime = 0;
+    player.loadVideoById(videoId);
+    forceFullScreen();
+    setInterval(() => watchTime++, 1000);
+  }
+
+  if (d.action === "STOP") {
+    player.stopVideo();
+    if (window.exitApp) window.exitApp();
+  }
+};
+
+/* -------- SEND WATCH DATA -------- */
+setInterval(() => {
+  if (videoId) {
+    ws.send(JSON.stringify({
+      video_id: videoId,
+      video_title: videoTitle,
+      watch_time: watchTime,
+      playback_mode: playbackMode
+    }));
+  }
+}, 5000);
+</script>
+
+</body>
+</html>

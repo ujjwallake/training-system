@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+body { font-family: Arial; background:#f4f6f8; }
+button { padding:8px 14px; margin:5px; }
+table { width:100%; background:#fff; border-collapse:collapse; }
+th,td { padding:10px; border:1px solid #ddd; text-align:center; }
+th { background:#e2e8f0; }
+.video { background:#e0f2fe; font-weight:bold; }
+</style>
+</head>
+<body>
+
+<h2>Admin Dashboard</h2>
+
+<input id="url" placeholder="YouTube URL" style="width:300px">
+<br><br>
+<button onclick="play()">▶ Play</button>
+<button onclick="stop()">⏹ Stop</button>
+<button onclick="loadAll()">📋 All Report</button>
+<button onclick="loadVideoWise()">🎬 Video-Wise Report</button>
+
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Video</th>
+<th>Mode</th>
+<th>Plays</th>
+<th>Watch Time</th>
+<th>Last Seen</th>
+</tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+
+<script>
+function play() {
+  fetch("/play", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ url: url.value })
+  });
+}
+function stop() {
+  fetch("/stop", { method:"POST" });
+}
+function loadAll() {
+  fetch("/report").then(r=>r.json()).then(showTable);
+}
+function loadVideoWise() {
+  fetch("/report/video-wise")
+  .then(r=>r.json())
+  .then(data=>{
+    tbody.innerHTML="";
+    Object.values(data).forEach(v=>{
+      tbody.innerHTML += `
+        <tr class="video"><td colspan="6">🎬 ${v.video_title}</td></tr>`;
+      v.systems.forEach(s=>{
+        tbody.innerHTML += `
+          <tr>
+            <td>${s.system_id}</td>
+            <td>${v.video_title}</td>
+            <td>${s.playback_mode}</td>
+            <td>${s.play_count}</td>
+            <td>${s.watch_time}s</td>
+            <td>${s.last_seen}</td>
+          </tr>`;
+      });
+    });
+  });
+}
+function showTable(d) {
+  tbody.innerHTML="";
+  d.forEach(r=>{
+    tbody.innerHTML+=`
+    <tr>
+      <td>${r.system_id}</td>
+      <td>${r.video_title}</td>
+      <td>${r.playback_mode}</td>
+      <td>${r.play_count}</td>
+      <td>${r.watch_time}s</td>
+      <td>${r.last_seen}</td>
+    </tr>`;
+  });
+}
+</script>
+
+</body>
+</html>
